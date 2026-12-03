@@ -1,11 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowUpRight, Eye, Loader2, MessageSquarePlus, Send, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Eye, Loader2, Send, Sparkles } from 'lucide-react';
 import { ScannedPageInspector } from '@/features/viewer/ScannedPageInspector';
 import { renderSanitizedLegalMarkdown } from '@/lib/markdown';
 import {
   useChatSessionDetail,
-  useChatSessions,
-  useDeleteSessionMutation,
   useDocuments,
   useRagQueryMutation,
 } from '@/state/useLexQueries';
@@ -39,17 +37,13 @@ export function RagWorkspaceView() {
     setVlmEnhanced,
     setActiveSessionId,
     hydrateChatHistory,
-    startNewSession,
     appendChatTurn,
     focusCitation,
   } = useWorkbenchStore();
 
   const { data: docsEnv } = useDocuments();
-  const { data: sessionsEnv } = useChatSessions();
   const { data: sessionDetailEnv } = useChatSessionDetail(activeSessionId);
-  const deleteSessionMut = useDeleteSessionMutation();
   const docs = docsEnv?.data ?? [];
-  const sessions = sessionsEnv?.data ?? [];
   const queryMutation = useRagQueryMutation();
 
   useEffect(() => {
@@ -98,15 +92,6 @@ export function RagWorkspaceView() {
       focusCitation(topCitation);
     }
     setQuestion('');
-  }
-
-  async function handleDeleteCurrentSession() {
-    if (!activeSessionId) {
-      startNewSession();
-      return;
-    }
-    await deleteSessionMut.mutateAsync(activeSessionId);
-    startNewSession();
   }
 
   function handleFormSubmit(e: FormEvent) {
@@ -160,54 +145,6 @@ export function RagWorkspaceView() {
                 <Eye className="h-3.5 w-3.5" />
                 VLM Citra: {vlmEnhanced ? 'AKTIF' : 'MATI'}
               </button>
-            </div>
-          </div>
-
-          {/* Persistent Chat Memory Bar */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] text-[var(--ink-secondary)]">MEMORI SESI</span>
-              <select
-                aria-label="Pilih sesi percakapan"
-                value={activeSessionId ?? ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) {
-                    startNewSession();
-                  } else {
-                    setActiveSessionId(val);
-                  }
-                }}
-                className="max-w-[240px] truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)]"
-              >
-                <option value="">Sesi Baru (Belum tersimpan)</option>
-                {sessions.map((s) => (
-                  <option key={s.session_id} value={s.session_id}>
-                    {s.title} ({s.turn_count} tanya)
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={startNewSession}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sheet)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-well)]"
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--accent-text)]" />
-                Sesi Baru
-              </button>
-              {activeSessionId && (
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteCurrentSession()}
-                  disabled={deleteSessionMut.isPending}
-                  title="Hapus sesi percakapan ini"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sheet)] px-2 py-1 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              )}
             </div>
           </div>
         </div>
