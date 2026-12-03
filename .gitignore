@@ -1,0 +1,47 @@
+# ==============================================================================
+# Light Multimodal RAG — Git Ignore
+# ==============================================================================
+
+# Local AI Agent Configurations (not pushed to submission repository)
+.agents/
+.claude/
+.cursor/
+.cursorrules
+.windsurfrules
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+apps/api/.env
+apps/web/.env
+
+# Python & uv
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Node & Frontend
+node_modules/
+apps/web/dist/
+apps/web/coverage/
+*.tsbuildinfo
+
+# Runtime RAG Storage & Rendered Page Caches
+data/storage/
+rag_storage/
+output/
+*.log
+
+# OS Artifacts
+.DS_Store
+Thumbs.db
+
