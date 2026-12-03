@@ -1,0 +1,33 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - DATA_DIR=/workspace/data
+      - SAMPLE_PDF_PATH=/workspace/data/samples/Perpres_76_2013.pdf
+      - STORAGE_DIR=/workspace/data/storage
+      - LIGHTRAG_DIR=/workspace/data/storage/lightrag
+      - PAGES_DIR=/workspace/data/storage/pages
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./data:/workspace/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-5175}:8080"
+    restart: unless-stopped
+

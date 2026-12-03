@@ -1,0 +1,22 @@
+# Tambahkan blok ini ke Caddyfile reverse proxy VPS saat domain baru sudah mengarah (A record) ke IP VPS.
+# Ganti `lex.yourdomain.com` dengan domain/subdomain pilihan Anda.
+# Caddy akan menerbitkan sertifikat HTTPS Let's Encrypt secara otomatis.
+
+lex.yourdomain.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Arahkan ke container web light-multimodal-rag (ubah host sesuai jaringan Docker / host gateway)
+	reverse_proxy host.docker.internal:5175 {
+		transport http {
+			read_timeout 300s
+		}
+	}
+}
