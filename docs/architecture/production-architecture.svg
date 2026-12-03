@@ -17,7 +17,7 @@
     Light Multimodal Legal RAG — Production Scaling &amp; Cloud/On-Prem Deployment Architecture
   </text>
   <text x="56" y="76" fill="#A9B0AD" font-family="Menlo, monospace" font-size="12">
-    CQRS Read/Write Separation · KEDA GPU VLM Autoscaling · Hybrid Vector + BM25 + Knowledge Graph · Gemini / vLLM Sovereign Switch
+    CQRS Read/Write · KEDA GPU VLM Fleet · 3-Channel RRF (Dense+BM25+Graph) · Persistent Chat Memory · Cloud/On-Prem Switch
   </text>
 
   <!-- TIER 1: EDGE & INGRESS -->
@@ -56,13 +56,13 @@
   <rect x="310" y="156" width="284" height="84" rx="8" fill="#FFFFFF" stroke="#1C1B18" stroke-width="1.2" />
   <text x="326" y="180" fill="#1C1B18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">FastAPI Query &amp; Citation Pods</text>
   <text x="326" y="200" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Stateless Distroless Containers (3–30 replicas)</text>
-  <text x="326" y="216" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Fuses Graph + Dense Vector + Exact Pasal BM25</text>
-  <text x="326" y="232" fill="#0F6B63" font-family="Menlo, monospace" font-size="10.5">GET /documents · POST /query · /livez /readyz</text>
+  <text x="326" y="216" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">3-Channel RRF (k=60, Zero Hardcoded Intent)</text>
+  <text x="326" y="232" fill="#0F6B63" font-family="Menlo, monospace" font-size="10.5">/query · /sessions · /jobs/{id} · /livez</text>
 
   <rect x="310" y="256" width="284" height="84" rx="8" fill="#FFFFFF" stroke="#1C1B18" stroke-width="1.2" />
-  <text x="326" y="280" fill="#1C1B18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">Modality-Aware Reranker &amp; VLM Bundler</text>
-  <text x="326" y="300" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Cross-Encoder (`bge-reranker-v2-m3`) + Visual Boost</text>
-  <text x="326" y="316" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Attaches Top-3 Signed URLs / Crops for VLM Grounding</text>
+  <text x="326" y="280" fill="#1C1B18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">Memory, Diversity Cap &amp; VLM Grounder</text>
+  <text x="326" y="300" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Sliding-Window Sessions + Page Diversity (≤2/pg)</text>
+  <text x="326" y="316" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">Attaches Top-3 Scanned PNGs Directly to VLM</text>
 
   <!-- TIER 3: ASYNC INGESTION (WRITE PATH) -->
   <rect x="292" y="378" width="320" height="272" rx="12" fill="#F2F1EC" stroke="#8A877E" stroke-width="1.5" />
@@ -100,10 +100,10 @@
 
   <rect x="660" y="280" width="254" height="114" rx="8" fill="#FFFFFF" stroke="#0F6B63" stroke-width="1.5" />
   <text x="676" y="304" fill="#0F6B63" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">PostgreSQL 16 + pgvector / Qdrant</text>
-  <text x="676" y="324" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• HNSW Dense Embeddings (768d / 1024d)</text>
+  <text x="676" y="324" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• HNSW Dense Multimodal (768d / 1024d)</text>
   <text x="676" y="342" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• GIN tsvector / BM25 Exact Pasal Index</text>
-  <text x="676" y="360" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• 3NF Document Metadata &amp; RLS Tenancy</text>
-  <text x="676" y="378" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• Idempotency &amp; Audit Logs (UUIDv7)</text>
+  <text x="676" y="360" fill="#57554E" font-family="system-ui, sans-serif" font-size="11">• Chat Sessions, Idempotency &amp; RLS Tenancy</text>
+  <text x="676" y="378" fill="#0F6B63" font-family="Menlo, monospace" font-size="10">Local Dev: .npz + NanoVectorDB via Port</text>
 
   <rect x="660" y="412" width="254" height="104" rx="8" fill="#FFFFFF" stroke="#1C1B18" stroke-width="1.2" />
   <text x="676" y="436" fill="#1C1B18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">Neo4j / PG Knowledge Graph</text>
@@ -128,9 +128,9 @@
 
   <rect x="980" y="280" width="250" height="106" rx="8" fill="#E6F4F1" stroke="#0F6B63" stroke-width="1.4" />
   <text x="996" y="304" fill="#094842" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">Option A: Cloud Managed API</text>
-  <text x="996" y="324" fill="#094842" font-family="Menlo, monospace" font-size="11">gemini-3.5-flash (Vision+QA)</text>
+  <text x="996" y="324" fill="#094842" font-family="Menlo, monospace" font-size="11">gemini-3.5 / 3.1-flash-lite</text>
   <text x="996" y="342" fill="#094842" font-family="Menlo, monospace" font-size="11">gemini-embedding-2 (768d MM)</text>
-  <text x="996" y="362" fill="#094842" font-family="system-ui, sans-serif" font-size="11">Zero GPU Ops · High Burst Capacity</text>
+  <text x="996" y="362" fill="#094842" font-family="system-ui, sans-serif" font-size="11">Auto-Failover (503/429) · Zero GPU Ops</text>
 
   <rect x="980" y="406" width="250" height="116" rx="8" fill="#FFFFFF" stroke="#1C1B18" stroke-width="1.2" />
   <text x="996" y="430" fill="#1C1B18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold">Option B: Self-Hosted vLLM GPU</text>
