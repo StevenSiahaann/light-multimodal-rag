@@ -51,6 +51,16 @@ def validate_safe_url(url: str, allowed_hosts: set[str] = ALLOWED_HOSTS) -> None
             raise ValueError(f"Resolved private/disallowed IP address: {ip_obj}")
 
 
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _display_rel_path(path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return path.name
+
+
 def download_sample_pdf(url: str, output_path: Path, force: bool = False) -> dict[str, object]:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     if output_path.exists() and not force:
@@ -58,7 +68,7 @@ def download_sample_pdf(url: str, output_path: Path, force: bool = False) -> dic
         if raw.startswith(b"%PDF-"):
             sha256 = hashlib.sha256(raw).hexdigest()
             meta = {
-                "file": str(output_path),
+                "file": _display_rel_path(output_path),
                 "size_bytes": len(raw),
                 "sha256": sha256,
                 "source_url": url,
@@ -93,7 +103,7 @@ def download_sample_pdf(url: str, output_path: Path, force: bool = False) -> dic
     output_path.write_bytes(data)
     sha256 = hashlib.sha256(data).hexdigest()
     meta = {
-        "file": str(output_path),
+        "file": _display_rel_path(output_path),
         "size_bytes": len(data),
         "sha256": sha256,
         "source_url": url,
