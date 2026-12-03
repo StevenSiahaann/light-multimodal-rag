@@ -74,6 +74,7 @@ class QueryRequestDto(BaseModel):
     vlm_enhanced: bool = True
     top_k: int = Field(default=6, ge=1, le=12)
     doc_id: str | None = None
+    session_id: str | None = Field(default=None, max_length=80)
 
 
 class DocumentSummaryDto(BaseModel):

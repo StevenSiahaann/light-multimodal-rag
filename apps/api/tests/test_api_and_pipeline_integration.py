@@ -339,3 +339,42 @@ def test_async_ingestion_job_returns_202_and_completes_with_progress(tmp_path: P
     assert job_data["completed_pages"] == 2
     assert job_data["total_pages"] == 2
     assert job_data["doc_id"] is not None
+
+
+def test_persistent_chat_session_memory_across_multi_turn_queries(tmp_path: Path) -> None:
+    # Arrange
+    client = _make_test_client(tmp_path)
+    pdf_bytes = _build_two_page_real_scan_slice()
+    client.post(
+        "/api/v1/documents/upload",
+        files={"file": ("Perpres_mem.pdf", pdf_bytes, "application/pdf")},
+    )
+
+    # Act: Turn 1 creates a persistent session; Turn 2 reuses session_id
+    t1 = client.post(
+        "/api/v1/query",
+        json={"query": "Apa isi Pasal 1 Perpres 76 Tahun 2013?", "mode": "hybrid"},
+    )
+    assert t1.status_code == 200
+    session_id = t1.json()["data"]["session_id"]
+    assert session_id
+
+    t2 = client.post(
+        "/api/v1/query",
+        json={
+            "query": "Lalu siapa penandatangan stempel salinannya?",
+            "mode": "hybrid",
+            "session_id": session_id,
+        },
+    )
+    assert t2.status_code == 200
+    assert t2.json()["data"]["session_id"] == session_id
+
+    # Fetch persisted session & delete it
+    sess_resp = client.get(f"/api/v1/sessions/{session_id}")
+    assert sess_resp.status_code == 200
+    assert len(sess_resp.json()["data"]["turns"]) == 2
+
+    del_resp = client.delete(f"/api/v1/sessions/{session_id}")
+    assert del_resp.status_code == 200
+    assert client.get(f"/api/v1/sessions/{session_id}").status_code == 404

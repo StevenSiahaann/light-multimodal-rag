@@ -99,6 +99,7 @@ export interface CitationDto {
 }
 
 export interface QueryResultDto {
+  session_id?: string;
   answer: string;
   mode: RetrievalMode;
   vlm_enhanced_used: boolean;
@@ -106,6 +107,28 @@ export interface QueryResultDto {
   citations: CitationDto[];
   graph_context_excerpt: string;
   latency_ms: number;
+}
+
+export interface ChatSessionSummaryDto {
+  session_id: string;
+  title: string;
+  turn_count: number;
+  updated_at: string;
+}
+
+export interface PersistedTurnDto {
+  id: string;
+  question: string;
+  asked_at: string;
+  result: QueryResultDto;
+}
+
+export interface ChatSessionDetailDto {
+  session_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  turns: PersistedTurnDto[];
 }
 
 export interface SystemConfigDto {

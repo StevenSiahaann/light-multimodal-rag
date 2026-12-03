@@ -222,7 +222,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=list(ctn.settings.cors_origins),
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["*"],
         expose_headers=["X-Trace-Id", "Idempotent-Replayed"],
     )
@@ -752,6 +752,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                 vlm_enhanced=body.vlm_enhanced,
                 top_k=body.top_k,
                 doc_id=body.doc_id,
+                session_id=body.session_id,
             )
         )
         if result.is_err:
@@ -760,6 +761,7 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
         out = result.value
         envelope = ApiEnvelope(
             data={
+                "session_id": out.session_id,
                 "answer": out.answer,
                 "mode": out.mode,
                 "vlm_enhanced_used": out.vlm_enhanced_used,
@@ -769,6 +771,37 @@ def create_app(container: AppContainer | None = None) -> FastAPI:
                 "latency_ms": out.latency_ms,
             },
             meta=build_meta(out.provider, out.model),
+        )
+        return JSONResponse(status_code=200, content=envelope.model_dump())
+
+    @app.get("/api/v1/sessions", tags=["Chat Memory"])
+    async def list_chat_sessions(limit: int = Query(default=20, ge=1, le=50)) -> Response:
+        sessions = ctn.repository.list_chat_sessions(limit=limit)
+        envelope = ApiEnvelope(
+            data=sessions,
+            meta=build_meta(ctn.model.provider_name, ctn.model.llm_model_name),
+        )
+        return JSONResponse(status_code=200, content=envelope.model_dump())
+
+    @app.get("/api/v1/sessions/{session_id}", tags=["Chat Memory"])
+    async def get_chat_session(session_id: str) -> Response:
+        session = ctn.repository.get_chat_session(session_id)
+        if session is None:
+            return _problem_response(DocumentNotFoundError(session_id))
+        envelope = ApiEnvelope(
+            data=session,
+            meta=build_meta(ctn.model.provider_name, ctn.model.llm_model_name),
+        )
+        return JSONResponse(status_code=200, content=envelope.model_dump())
+
+    @app.delete("/api/v1/sessions/{session_id}", tags=["Chat Memory"])
+    async def delete_chat_session(session_id: str) -> Response:
+        deleted = ctn.repository.delete_chat_session(session_id)
+        if not deleted:
+            return _problem_response(DocumentNotFoundError(session_id))
+        envelope = ApiEnvelope(
+            data={"deleted": True, "session_id": session_id},
+            meta=build_meta(ctn.model.provider_name, ctn.model.llm_model_name),
         )
         return JSONResponse(status_code=200, content=envelope.model_dump())
 

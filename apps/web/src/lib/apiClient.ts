@@ -1,5 +1,7 @@
 import type {
   ApiEnvelope,
+  ChatSessionDetailDto,
+  ChatSessionSummaryDto,
   DocumentDetail,
   DocumentSummary,
   GraphPayloadDto,
@@ -135,6 +137,7 @@ export const lexApiClient = {
     vlmEnhanced: boolean;
     topK?: number;
     docId?: string | null;
+    sessionId?: string | null;
   }): Promise<ApiEnvelope<QueryResultDto>> {
     const resp = await fetch('/api/v1/query', {
       method: 'POST',
@@ -145,9 +148,27 @@ export const lexApiClient = {
         vlm_enhanced: params.vlmEnhanced,
         top_k: params.topK ?? 6,
         doc_id: params.docId ?? null,
+        session_id: params.sessionId ?? null,
       }),
     });
     return parseResponse<QueryResultDto>(resp);
+  },
+
+  async listSessions(): Promise<ApiEnvelope<ChatSessionSummaryDto[]>> {
+    const resp = await fetch('/api/v1/sessions');
+    return parseResponse<ChatSessionSummaryDto[]>(resp);
+  },
+
+  async getSession(sessionId: string): Promise<ApiEnvelope<ChatSessionDetailDto>> {
+    const resp = await fetch(`/api/v1/sessions/${encodeURIComponent(sessionId)}`);
+    return parseResponse<ChatSessionDetailDto>(resp);
+  },
+
+  async deleteSession(sessionId: string): Promise<ApiEnvelope<{ deleted: boolean }>> {
+    const resp = await fetch(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE',
+    });
+    return parseResponse<{ deleted: boolean }>(resp);
   },
 
   async getGraph(limit = 45): Promise<ApiEnvelope<GraphPayloadDto>> {

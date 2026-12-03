@@ -21,8 +21,10 @@ class JsonDocumentRepository:
         self._storage_dir = storage_dir
         self._docs_dir = storage_dir / "documents"
         self._idemp_dir = storage_dir / "idempotency"
+        self._sessions_dir = storage_dir / "sessions"
         self._docs_dir.mkdir(parents=True, exist_ok=True)
         self._idemp_dir.mkdir(parents=True, exist_ok=True)
+        self._sessions_dir.mkdir(parents=True, exist_ok=True)
 
     def save(self, document: LegalDocument) -> None:
         payload = asdict(document)
@@ -80,6 +82,49 @@ class JsonDocumentRepository:
         safe = "".join(ch if ch.isalnum() else "_" for ch in scoped_key)[:120]
         p = self._idemp_dir / f"{safe}.json"
         p.unlink(missing_ok=True)
+
+    def get_chat_session(self, session_id: str) -> dict[str, object] | None:
+        safe = "".join(ch for ch in session_id if ch.isalnum() or ch in "-_")[:80]
+        if not safe:
+            return None
+        p = self._sessions_dir / f"{safe}.json"
+        if not p.is_file():
+            return None
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def save_chat_session(self, session_id: str, session_data: dict[str, object]) -> None:
+        safe = "".join(ch for ch in session_id if ch.isalnum() or ch in "-_")[:80]
+        target = self._sessions_dir / f"{safe}.json"
+        tmp = self._sessions_dir / f".{safe}.json.tmp"
+        tmp.write_text(json.dumps(session_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.replace(target)
+
+    def list_chat_sessions(self, limit: int = 20) -> list[dict[str, object]]:
+        items: list[dict[str, object]] = []
+        for path in self._sessions_dir.glob("*.json"):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                turns = raw.get("turns", [])
+                items.append(
+                    {
+                        "session_id": raw.get("session_id", path.stem),
+                        "title": raw.get("title", "Percakapan Baru"),
+                        "turn_count": len(turns) if isinstance(turns, list) else 0,
+                        "updated_at": raw.get("updated_at", ""),
+                    }
+                )
+            except Exception:
+                continue
+        items.sort(key=lambda x: str(x.get("updated_at", "")), reverse=True)
+        return items[:limit]
+
+    def delete_chat_session(self, session_id: str) -> bool:
+        safe = "".join(ch for ch in session_id if ch.isalnum() or ch in "-_")[:80]
+        p = self._sessions_dir / f"{safe}.json"
+        if p.is_file():
+            p.unlink()
+            return True
+        return False
 
     @staticmethod
     def _deserialize(raw: dict[str, object]) -> LegalDocument:

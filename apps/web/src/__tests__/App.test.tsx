@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
+import { renderSanitizedLegalMarkdown } from '@/lib/markdown';
 import { useWorkbenchStore } from '@/state/useWorkbenchStore';
 
 function renderWithClient() {
@@ -29,7 +30,16 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url.includes('/api/v1/system/config')) {
+          if (url.includes('/api/v1/sessions')) {
           return new Response(
+            JSON.stringify({
+              data: [],
+              meta: { trace_id: 'trace-s', timestamp: '2026-12-03T12:00:00Z' },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
             JSON.stringify({
               data: {
                 active_provider: 'gemini',
@@ -62,7 +72,16 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
           );
         }
         if (url.endsWith('/api/v1/documents')) {
+          if (url.includes('/api/v1/sessions')) {
           return new Response(
+            JSON.stringify({
+              data: [],
+              meta: { trace_id: 'trace-s', timestamp: '2026-12-03T12:00:00Z' },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
             JSON.stringify({
               data: [
                 {
@@ -93,7 +112,16 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
           );
         }
         if (url.includes('/api/v1/documents/doc-perpres-76')) {
+          if (url.includes('/api/v1/sessions')) {
           return new Response(
+            JSON.stringify({
+              data: [],
+              meta: { trace_id: 'trace-s', timestamp: '2026-12-03T12:00:00Z' },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(
             JSON.stringify({
               data: {
                 summary: {
@@ -149,6 +177,15 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
             { status: 200 },
           );
         }
+        if (url.includes('/api/v1/sessions')) {
+          return new Response(
+            JSON.stringify({
+              data: [],
+              meta: { trace_id: 'trace-s', timestamp: '2026-12-03T12:00:00Z' },
+            }),
+            { status: 200 },
+          );
+        }
         return new Response(
           JSON.stringify({
             data: {
@@ -189,5 +226,27 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByText(/Buku Induk Dokumen Terindeks/i)).toBeInTheDocument();
+  });
+
+  it('renders Markdown headings, lists, rules, citations and strips XSS scripts', () => {
+    // Arrange
+    const md = [
+      '### 1. Ketentuan Pasal 3',
+      '* **Ayat (1):** Setiap penyelenggara wajib menyediakan sarana [Pasal 3 Ayat (1) - Hal. 5].',
+      '---',
+      '*(Catatan Visual: Kop Garuda)* <script>alert(1)</script>',
+    ].join('\n');
+
+    // Act
+    const html = renderSanitizedLegalMarkdown(md);
+
+    // Assert
+    expect(html).not.toContain('###');
+    expect(html).toContain('<h4');
+    expect(html).toContain('<ul');
+    expect(html).toContain('<hr');
+    expect(html).toContain('<em');
+    expect(html).toContain('[Pasal 3 Ayat (1) - Hal. 5]');
+    expect(html).not.toContain('<script>');
   });
 });

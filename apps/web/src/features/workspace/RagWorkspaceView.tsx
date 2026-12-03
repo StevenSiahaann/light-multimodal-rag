@@ -1,8 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import DOMPurify from 'dompurify';
-import { ArrowUpRight, Eye, Loader2, Send, Sparkles } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowUpRight, Eye, Loader2, MessageSquarePlus, Send, Sparkles, Trash2 } from 'lucide-react';
 import { ScannedPageInspector } from '@/features/viewer/ScannedPageInspector';
-import { useDocuments, useRagQueryMutation } from '@/state/useLexQueries';
+import { renderSanitizedLegalMarkdown } from '@/lib/markdown';
+import {
+  useChatSessionDetail,
+  useChatSessions,
+  useDeleteSessionMutation,
+  useDocuments,
+  useRagQueryMutation,
+} from '@/state/useLexQueries';
 import { useWorkbenchStore } from '@/state/useWorkbenchStore';
 import type { RetrievalMode } from '@/types/api';
 
@@ -21,40 +27,48 @@ const STARTER_PROMPTS = [
   },
 ];
 
-function formatSanitizedAnswer(rawText: string): string {
-  const escaped = rawText
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  const withFormatting = escaped
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(
-      /\[([^\]]+)\]/g,
-      '<span class="inline-block rounded bg-[#E6F4F1] px-1.5 py-0.5 font-mono text-xs font-semibold text-[#094842]">[$1]</span>',
-    )
-    .replace(/\n/g, '<br />');
-  return DOMPurify.sanitize(withFormatting, {
-    ALLOWED_TAGS: ['strong', 'em', 'br', 'span'],
-    ALLOWED_ATTR: ['class'],
-  });
-}
-
 export function RagWorkspaceView() {
   const [question, setQuestion] = useState('');
   const {
     retrievalMode,
     vlmEnhanced,
+    activeSessionId,
     chatHistory,
     selectedDocId,
     setRetrievalMode,
     setVlmEnhanced,
+    setActiveSessionId,
+    hydrateChatHistory,
+    startNewSession,
     appendChatTurn,
     focusCitation,
   } = useWorkbenchStore();
 
   const { data: docsEnv } = useDocuments();
+  const { data: sessionsEnv } = useChatSessions();
+  const { data: sessionDetailEnv } = useChatSessionDetail(activeSessionId);
+  const deleteSessionMut = useDeleteSessionMutation();
   const docs = docsEnv?.data ?? [];
+  const sessions = sessionsEnv?.data ?? [];
   const queryMutation = useRagQueryMutation();
+
+  useEffect(() => {
+    const turns = sessionDetailEnv?.data.turns;
+    if (turns && turns.length > 0) {
+      hydrateChatHistory(
+        turns.map((t) => ({
+          id: t.id,
+          question: t.question,
+          result: t.result,
+          traceId: '',
+          askedAt: new Date(t.asked_at).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        })),
+      );
+    }
+  }, [sessionDetailEnv?.data.session_id, sessionDetailEnv?.data.turns, hydrateChatHistory]);
 
   async function submitQuestion(textToAsk: string) {
     const trimmed = textToAsk.trim();
@@ -64,7 +78,11 @@ export function RagWorkspaceView() {
       mode: retrievalMode,
       vlmEnhanced,
       docId: selectedDocId,
+      sessionId: activeSessionId,
     });
+    if (envelope.data.session_id && envelope.data.session_id !== activeSessionId) {
+      setActiveSessionId(envelope.data.session_id);
+    }
     appendChatTurn({
       id: `${Date.now()}`,
       question: trimmed,
@@ -80,6 +98,15 @@ export function RagWorkspaceView() {
       focusCitation(topCitation);
     }
     setQuestion('');
+  }
+
+  async function handleDeleteCurrentSession() {
+    if (!activeSessionId) {
+      startNewSession();
+      return;
+    }
+    await deleteSessionMut.mutateAsync(activeSessionId);
+    startNewSession();
   }
 
   function handleFormSubmit(e: FormEvent) {
@@ -133,6 +160,54 @@ export function RagWorkspaceView() {
                 <Eye className="h-3.5 w-3.5" />
                 VLM Citra: {vlmEnhanced ? 'AKTIF' : 'MATI'}
               </button>
+            </div>
+          </div>
+
+          {/* Persistent Chat Memory Bar */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] text-[var(--ink-secondary)]">MEMORI SESI</span>
+              <select
+                aria-label="Pilih sesi percakapan"
+                value={activeSessionId ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    startNewSession();
+                  } else {
+                    setActiveSessionId(val);
+                  }
+                }}
+                className="max-w-[240px] truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)]"
+              >
+                <option value="">Sesi Baru (Belum tersimpan)</option>
+                {sessions.map((s) => (
+                  <option key={s.session_id} value={s.session_id}>
+                    {s.title} ({s.turn_count} tanya)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={startNewSession}
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sheet)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-well)]"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                Sesi Baru
+              </button>
+              {activeSessionId && (
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteCurrentSession()}
+                  disabled={deleteSessionMut.isPending}
+                  title="Hapus sesi percakapan ini"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-sheet)] px-2 py-1 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-tint)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -211,7 +286,7 @@ export function RagWorkspaceView() {
                   <div
                     className="mt-3.5 text-sm leading-relaxed text-[var(--ink-primary)]"
                     dangerouslySetInnerHTML={{
-                      __html: formatSanitizedAnswer(turn.result.answer),
+                      __html: renderSanitizedLegalMarkdown(turn.result.answer),
                     }}
                   />
 

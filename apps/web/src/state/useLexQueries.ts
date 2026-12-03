@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lexApiClient } from '@/lib/apiClient';
 import type { RetrievalMode } from '@/types/api';
 
@@ -71,14 +71,47 @@ export function useIngestUrlMutation() {
   });
 }
 
+export function useChatSessions() {
+  return useQuery({
+    queryKey: ['chat-sessions'],
+    queryFn: () => lexApiClient.listSessions(),
+    staleTime: 10_000,
+  });
+}
+
+export function useChatSessionDetail(sessionId: string | null) {
+  return useQuery({
+    queryKey: ['chat-session-detail', sessionId],
+    queryFn: () => lexApiClient.getSession(sessionId!),
+    enabled: Boolean(sessionId),
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+export function useDeleteSessionMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => lexApiClient.deleteSession(sessionId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['chat-sessions'] });
+    },
+  });
+}
+
 export function useRagQueryMutation() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: {
       query: string;
       mode: RetrievalMode;
       vlmEnhanced: boolean;
       docId?: string | null;
+      sessionId?: string | null;
     }) => lexApiClient.queryRag(params),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['chat-sessions'] });
+    },
   });
 }
 

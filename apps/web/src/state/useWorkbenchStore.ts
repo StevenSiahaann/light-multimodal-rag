@@ -12,6 +12,29 @@ export interface ChatTurn {
   askedAt: string;
 }
 
+const SESSION_STORAGE_KEY = 'lex_rag_active_session_id';
+
+function readStoredSessionId(): string | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage.getItem(SESSION_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSessionId(sessionId: string | null): void {
+  try {
+    if (typeof window === 'undefined') return;
+    if (sessionId) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, sessionId);
+    } else {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 interface WorkbenchState {
   activeRoute: WorkbenchRoute;
   sidebarCollapsed: boolean;
@@ -22,6 +45,7 @@ interface WorkbenchState {
   inspectorTab: InspectorTab;
   retrievalMode: RetrievalMode;
   vlmEnhanced: boolean;
+  activeSessionId: string | null;
   chatHistory: ChatTurn[];
 
   setRoute: (route: WorkbenchRoute) => void;
@@ -36,6 +60,9 @@ interface WorkbenchState {
   setInspectorTab: (tab: InspectorTab) => void;
   setRetrievalMode: (mode: RetrievalMode) => void;
   setVlmEnhanced: (enabled: boolean) => void;
+  setActiveSessionId: (sessionId: string | null) => void;
+  hydrateChatHistory: (turns: ChatTurn[]) => void;
+  startNewSession: () => void;
   appendChatTurn: (turn: ChatTurn) => void;
   clearHighlight: () => void;
 }
@@ -50,6 +77,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set) => ({
   inspectorTab: 'scan',
   retrievalMode: 'hybrid',
   vlmEnhanced: true,
+  activeSessionId: readStoredSessionId(),
   chatHistory: [],
 
   setRoute: (route) => set({ activeRoute: route }),
@@ -74,6 +102,15 @@ export const useWorkbenchStore = create<WorkbenchState>((set) => ({
   setInspectorTab: (tab) => set({ inspectorTab: tab }),
   setRetrievalMode: (mode) => set({ retrievalMode: mode }),
   setVlmEnhanced: (enabled) => set({ vlmEnhanced: enabled }),
+  setActiveSessionId: (sessionId) => {
+    writeStoredSessionId(sessionId);
+    set({ activeSessionId: sessionId });
+  },
+  hydrateChatHistory: (turns) => set({ chatHistory: turns }),
+  startNewSession: () => {
+    writeStoredSessionId(null);
+    set({ activeSessionId: null, chatHistory: [] });
+  },
   appendChatTurn: (turn) =>
     set((s) => ({ chatHistory: [...s.chatHistory, turn] })),
   clearHighlight: () => set({ highlightedBbox: null, highlightedLabel: null }),

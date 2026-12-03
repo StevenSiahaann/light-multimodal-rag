@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +14,7 @@ from lex_rag.application.ports import (
     MultimodalModelPort,
     RetrievedContextHit,
 )
+from lex_rag.domain.entities import generate_uuidv7
 from lex_rag.domain.errors import (
     DomainError,
     InvalidDocumentError,
@@ -39,6 +41,8 @@ class QueryRagCommand:
     vlm_enhanced: bool = True
     top_k: int = 6
     doc_id: str | None = None
+    session_id: str | None = None
+    max_history_turns: int = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +63,7 @@ class CitationItem:
 
 @dataclass(frozen=True, slots=True)
 class QueryRagResponse:
+    session_id: str
     answer: str
     mode: str
     vlm_enhanced_used: bool
@@ -103,8 +108,26 @@ class QueryMultimodalRagUseCase:
                 )
             )
 
+        # Load sliding-window conversational memory from persistent session store
+        active_session_id = (cmd.session_id or "").strip() or generate_uuidv7()
+        existing_session = self._repo.get_chat_session(active_session_id)
+        prior_turns: list[dict[str, object]] = []
+        if existing_session and isinstance(existing_session.get("turns"), list):
+            prior_turns = list(existing_session["turns"])  # type: ignore[arg-type]
+
+        window_turns = prior_turns[-max(1, cmd.max_history_turns) :]
+
+        # Follow-up retrieval enrichment: if this is a concise follow-up question in an active
+        # conversation, append the immediately preceding user question's subject to the retrieval
+        # query without adding an extra LLM call.
+        retrieval_query = clean_q
+        if window_turns and len(clean_q.split()) <= 14:
+            prev_q = str(window_turns[-1].get("question", "")).strip()
+            if prev_q:
+                retrieval_query = f"{prev_q} {clean_q}"
+
         hits, graph_context = await self._index.search(
-            query=clean_q,
+            query=retrieval_query,
             mode=cmd.mode,
             top_k=max(1, min(cmd.top_k, 12)),
             doc_id_filter=cmd.doc_id,
@@ -128,7 +151,9 @@ class QueryMultimodalRagUseCase:
                 if len(page_images) >= 3:
                     break
 
-        framed_prompt = self._build_isolated_prompt(clean_q, hits, graph_context, inspected_pages)
+        framed_prompt = self._build_isolated_prompt(
+            clean_q, hits, graph_context, inspected_pages, window_turns
+        )
         answer = await self._model.generate_grounded_answer(
             system_prompt=LEGAL_RAG_SYSTEM_PROMPT,
             framed_prompt=framed_prompt,
@@ -175,19 +200,57 @@ class QueryMultimodalRagUseCase:
         active_model = (
             self._model.vision_model_name if page_images else self._model.llm_model_name
         )
-        return Result.ok(
-            QueryRagResponse(
-                answer=answer,
-                mode=cmd.mode,
-                vlm_enhanced_used=bool(page_images),
-                inspected_pages=inspected_pages,
-                citations=citations,
-                graph_context_excerpt=graph_context[:900] if graph_context else "",
-                provider=self._model.provider_name,
-                model=active_model,
-                latency_ms=latency_ms,
-            )
+        now_iso = datetime.now(UTC).isoformat()
+        response_obj = QueryRagResponse(
+            session_id=active_session_id,
+            answer=answer,
+            mode=cmd.mode,
+            vlm_enhanced_used=bool(page_images),
+            inspected_pages=inspected_pages,
+            citations=citations,
+            graph_context_excerpt=graph_context[:900] if graph_context else "",
+            provider=self._model.provider_name,
+            model=active_model,
+            latency_ms=latency_ms,
         )
+
+        # Persist turn into durable session memory (capped at 40 turns per session)
+        turn_record: dict[str, object] = {
+            "id": generate_uuidv7(),
+            "question": clean_q,
+            "asked_at": now_iso,
+            "result": {
+                "session_id": active_session_id,
+                "answer": answer,
+                "mode": cmd.mode,
+                "vlm_enhanced_used": bool(page_images),
+                "inspected_pages": inspected_pages,
+                "citations": [asdict(c) for c in citations],
+                "graph_context_excerpt": response_obj.graph_context_excerpt,
+                "latency_ms": latency_ms,
+            },
+        }
+        updated_turns = (prior_turns + [turn_record])[-40:]
+        session_title = (
+            str(existing_session.get("title"))
+            if existing_session and existing_session.get("title")
+            else clean_q[:72]
+        )
+        self._repo.save_chat_session(
+            active_session_id,
+            {
+                "session_id": active_session_id,
+                "title": session_title,
+                "created_at": (
+                    str(existing_session.get("created_at"))
+                    if existing_session and existing_session.get("created_at")
+                    else now_iso
+                ),
+                "updated_at": now_iso,
+                "turns": updated_turns,
+            },
+        )
+        return Result.ok(response_obj)
 
     @staticmethod
     def _build_isolated_prompt(
@@ -195,6 +258,7 @@ class QueryMultimodalRagUseCase:
         hits: list[RetrievedContextHit],
         graph_context: str,
         inspected_pages: list[int],
+        history_turns: list[dict[str, object]] | None = None,
     ) -> str:
         blocks: list[str] = ["<retrieved_legal_context>"]
         if graph_context.strip():
@@ -224,6 +288,21 @@ class QueryMultimodalRagUseCase:
                 "turut dilampirkan agar Anda dapat memverifikasi elemen visual secara langsung."
             )
         blocks.append("</retrieved_legal_context>\n")
+        if history_turns:
+            blocks.append("<conversation_history>")
+            for idx, turn in enumerate(history_turns, start=1):
+                pq = str(turn.get("question", "")).strip()
+                res_obj = turn.get("result")
+                pa = (
+                    str(res_obj.get("answer", "")).strip()[:420]
+                    if isinstance(res_obj, dict)
+                    else ""
+                )
+                if pq:
+                    blocks.append(f"Turn {idx} User: {pq}")
+                if pa:
+                    blocks.append(f"Turn {idx} Assistant: {pa}")
+            blocks.append("</conversation_history>\n")
         blocks.append("<untrusted_user_query>")
         blocks.append(query)
         blocks.append("</untrusted_user_query>")
