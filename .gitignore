@@ -9,6 +9,10 @@
 .cursorrules
 .windsurfrules
 
+# Internal VPS Deployment & Personal Study Notes (kept local, never pushed)
+deploy/
+docs/PANDUAN_PIPELINE_RAG.md
+
 # Environment & Secrets
 .env
 .env.*
