@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Eye, FileText, ScanSearch, Sparkles } from 'lucide-react';
+import { TactileSelect } from '@/components/ui/TactileSelect';
 import { useDocumentDetail, useDocuments } from '@/state/useLexQueries';
 import { useWorkbenchStore } from '@/state/useWorkbenchStore';
 import type { VisualElementDto } from '@/types/api';
@@ -76,18 +77,20 @@ export function ScannedPageInspector() {
       {/* Document Selector & Page Stepper Header */}
       <div className="border-b border-[var(--border-subtle)] bg-[var(--surface-sheet)] px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <select
-            aria-label="Pilih dokumen hukum"
+          <TactileSelect
+            ariaLabel="Pilih dokumen hukum"
             value={effectiveDocId}
-            onChange={(e) => selectDocumentPage(e.target.value, 1, null, null)}
-            className="max-w-xs truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-well)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
-          >
-            {docs.map((d) => (
-              <option key={d.doc_id} value={d.doc_id}>
-                {d.title || d.filename}
-              </option>
-            ))}
-          </select>
+            showDocIcon
+            className="max-w-[270px] flex-1"
+            menuWidthClass="min-w-[300px]"
+            options={docs.map((d) => ({
+              value: d.doc_id,
+              label: d.title || d.filename,
+              subtitle: d.about || d.filename,
+              badge: `${d.total_pages} hal · ${d.visual_element_count} visual`,
+            }))}
+            onChange={(docId) => selectDocumentPage(docId, 1, null, null)}
+          />
 
           <div className="flex items-center gap-1.5">
             <button

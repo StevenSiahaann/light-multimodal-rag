@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Eye, Loader2, Send, Sparkles } from 'lucide-react';
+import { TactileSelect } from '@/components/ui/TactileSelect';
 import { ScannedPageInspector } from '@/features/viewer/ScannedPageInspector';
 import { renderSanitizedLegalMarkdown } from '@/lib/markdown';
 import {
@@ -117,19 +118,37 @@ export function RagWorkspaceView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
                 <span className="font-mono">MODE</span>
-                <select
+                <TactileSelect
+                  ariaLabel="Pilih mode retrieval"
                   value={retrievalMode}
-                  onChange={(e) => setRetrievalMode(e.target.value as RetrievalMode)}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-well)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--ink-primary)]"
-                >
-                  <option value="hybrid">hybrid (Graph+Vector+BM25)</option>
-                  <option value="local">local (Entitas Spesifik)</option>
-                  <option value="global">global (Relasi Lintas-Bab)</option>
-                  <option value="naive">naive (Vektor Klausul)</option>
-                </select>
-              </label>
+                  menuWidthClass="min-w-[230px]"
+                  options={[
+                    {
+                      value: 'hybrid',
+                      label: 'hybrid (Graph+Vector+BM25)',
+                      subtitle: 'Fusi RRF 3 kanal (Rekomendasi)',
+                    },
+                    {
+                      value: 'local',
+                      label: 'local (Entitas Spesifik)',
+                      subtitle: 'Fokus entitas & pasal tunggal',
+                    },
+                    {
+                      value: 'global',
+                      label: 'global (Relasi Lintas-Bab)',
+                      subtitle: 'Penalaran hubungan lintas bagian',
+                    },
+                    {
+                      value: 'naive',
+                      label: 'naive (Vektor Klausul)',
+                      subtitle: 'Pencarian kemiripan vektor langsung',
+                    },
+                  ]}
+                  onChange={(val) => setRetrievalMode(val as RetrievalMode)}
+                />
+              </div>
 
               <button
                 type="button"

@@ -242,6 +242,9 @@ describe('Meja Baca JDIH — Multimodal Legal RAG UI', () => {
 
     // Assert
     expect(html).not.toContain('###');
+    expect(html).not.toContain('[#1C1B18]</span>');
+    expect(html).not.toContain('[#45433D]</span>');
+    expect(html).toContain('<strong class="font-semibold text-[#1C1B18]">Ayat (1):</strong>');
     expect(html).toContain('<h4');
     expect(html).toContain('<ul');
     expect(html).toContain('<hr');

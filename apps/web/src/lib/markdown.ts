@@ -8,21 +8,43 @@ function escapeHtml(text: string): string {
 }
 
 function formatInline(raw: string): string {
+  // 1. Escape HTML first so user/LLM angle brackets are safe
   let out = escapeHtml(raw);
-  // Inline code
+
+  // 2. Tokenize legal citations [Pasal ... - Hal. X] BEFORE injecting any HTML tags
+  //    so Tailwind arbitrary classes like text-[#1C1B18] are NEVER matched by /\[...\]/
+  const citationPlaceholders: string[] = [];
+  out = out.replace(/\[([^\]]+)\]/g, (_match, inner: string) => {
+    const idx = citationPlaceholders.length;
+    citationPlaceholders.push(
+      `<span class="inline-block rounded bg-[#E6F4F1] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#094842]">[${inner}]</span>`,
+    );
+    return `@@CITE_${idx}@@`;
+  });
+
+  // 3. Inline code (`code`)
   out = out.replace(
     /`([^`]+)`/g,
     '<code class="rounded bg-[#F2F1EC] px-1.5 py-0.5 font-mono text-xs text-[#1C1B18]">$1</code>',
   );
-  // Bold (**text**)
-  out = out.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-[#1C1B18]">$1</strong>');
-  // Italic (*text*)
-  out = out.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em class="italic text-[#45433D]">$2</em>');
-  // Legal citation pills [Pasal ... - Hal. X] or [Visual: ...]
+
+  // 4. Bold (**text**)
   out = out.replace(
-    /\[([^\]]+)\]/g,
-    '<span class="inline-block rounded bg-[#E6F4F1] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#094842]">[$1]</span>',
+    /\*\*(.+?)\*\*/g,
+    '<strong class="font-semibold text-[#1C1B18]">$1</strong>',
   );
+
+  // 5. Italic (*text*)
+  out = out.replace(
+    /(^|[^*])\*([^*\n]+)\*(?!\*)/g,
+    '$1<em class="italic text-[#45433D]">$2</em>',
+  );
+
+  // 6. Restore citation pills
+  out = out.replace(/@@CITE_(\d+)@@/g, (_m, idxStr: string) => {
+    return citationPlaceholders[Number(idxStr)] ?? '';
+  });
+
   return out;
 }
 
@@ -104,18 +126,19 @@ export function renderSanitizedLegalMarkdown(rawText: string): string {
       continue;
     }
 
-    // Ordered list (1. item)
-    const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
-    if (olMatch && olMatch[1]) {
+    // Ordered list (1. item, 2. item — preserves explicit start number across interrupted paragraphs)
+    const olMatch = trimmed.match(/^(\d+)\.\s+(.+)$/);
+    if (olMatch && olMatch[1] && olMatch[2]) {
       if (inUl) {
         htmlParts.push('</ul>');
         inUl = false;
       }
       if (!inOl) {
-        htmlParts.push('<ol class="my-1.5 list-decimal space-y-1 pl-5">');
+        const startNum = Number(olMatch[1]);
+        htmlParts.push(`<ol start="${startNum}" class="my-1.5 list-decimal space-y-1 pl-5">`);
         inOl = true;
       }
-      htmlParts.push(`<li>${formatInline(olMatch[1])}</li>`);
+      htmlParts.push(`<li>${formatInline(olMatch[2])}</li>`);
       continue;
     }
 
@@ -142,6 +165,6 @@ export function renderSanitizedLegalMarkdown(rawText: string): string {
       'span',
       'br',
     ],
-    ALLOWED_ATTR: ['class'],
+    ALLOWED_ATTR: ['class', 'start'],
   });
 }
